@@ -53,6 +53,22 @@ describe('reminders app', () => {
 		expect(hq.hub.messages.list(room.id).at(-1)?.body).toBe('⏰ @bo reminder: send the invoice — from Ada');
 	});
 
+	test('a room reminder goes by DM when the person can no longer open the room', async () => {
+		for (const close of ['archive', 'leave'] as const) {
+			const { hq, bo, room, ctx } = setup();
+			await hq.assistant.runner.idle();
+			await hq.registry.call('set_reminder', { text: 'send the invoice', when: 'in 1d', for_handle: '@bo', in_room: true }, ctx);
+			if (close === 'archive') hq.hub.conversations.archive(room.id);
+			else hq.hub.conversations.removeMember(room.id, bo.id);
+			const before = hq.hub.messages.list(room.id).length;
+			backdate(hq);
+			expect((await hq.scheduler.run('reminders', 'deliver')).output).toBe('delivered 1');
+			const dm = hq.hub.conversations.dm(hq.assistant.self.id, bo.id);
+			expect(hq.hub.messages.list(dm.id).map((m) => m.body)).toEqual(['⏰ Reminder: send the invoice — from Ada']);
+			expect(hq.hub.messages.list(room.id)).toHaveLength(before);
+		}
+	});
+
 	test('unreadable or past times and unknown people are refused, and a reminder cancels once', async () => {
 		const { hq, ada, ctx } = setup();
 		expect(await hq.registry.call('set_reminder', { text: 'x', when: 'someday' }, ctx)).toMatchObject({

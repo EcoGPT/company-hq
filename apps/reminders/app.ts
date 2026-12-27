@@ -190,7 +190,8 @@ export default defineApp({
 							? ''
 							: ` — from ${people.get(reminder.created_by)?.name ?? 'a teammate'}`;
 					const metadata = { app: 'reminders', reminder: reminder.id };
-					if (reminder.room_id !== null) {
+					// Someone who left the room, or whose room was archived, would never see it there.
+					if (reminder.room_id !== null && hub.conversations.isMember(reminder.room_id, person.id)) {
 						assistant.post(reminder.room_id, `⏰ @${person.handle} reminder: ${reminder.text}${late}${by}`, metadata);
 					} else {
 						const dm = hub.conversations.dm(assistant.self.id, person.id);
